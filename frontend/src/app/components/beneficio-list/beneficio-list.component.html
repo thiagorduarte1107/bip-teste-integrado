@@ -1,0 +1,261 @@
+<!-- Stats Cards -->
+<div class="stats-grid" *ngIf="!loading">
+  <div class="stat-card">
+    <div class="label">Total de Benefícios</div>
+    <div class="value">{{ beneficios.length }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">Benefícios Ativos</div>
+    <div class="value">{{ getAtivosCount() }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">Saldo Total</div>
+    <div class="value">{{ getTotalSaldo() | currency:'BRL' }}</div>
+  </div>
+</div>
+
+<!-- Filtros e Ações -->
+<div *ngIf="!loading" style="display: flex; gap: 12px; margin-bottom: 24px; align-items: center;">
+  <button mat-flat-button [color]="showAllBeneficios ? 'primary' : ''" (click)="loadAllBeneficios()">
+    <mat-icon>list</mat-icon>
+    Todos os Benefícios
+  </button>
+  <button mat-flat-button [color]="!showAllBeneficios ? 'primary' : ''" (click)="loadAtivosBeneficios()">
+    <mat-icon>check_circle</mat-icon>
+    Apenas Ativos
+  </button>
+  <span style="flex: 1;"></span>
+  <button mat-raised-button color="primary" (click)="showCreateForm = !showCreateForm">
+    <mat-icon>add</mat-icon>
+    Novo Benefício
+  </button>
+</div>
+
+<!-- Criar Benefício -->
+<mat-card *ngIf="showCreateForm && !loading" style="margin-bottom: 24px;">
+  <mat-card-header>
+    <mat-card-title>
+      <mat-icon style="vertical-align: middle; margin-right: 8px;">add_circle</mat-icon>
+      Criar Novo Benefício
+    </mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <form [formGroup]="createForm" (ngSubmit)="onCreate()">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+        <mat-form-field>
+          <mat-label>Nome</mat-label>
+          <input matInput formControlName="nome">
+          <mat-error *ngIf="createForm.get('nome')?.hasError('required')">Nome é obrigatório</mat-error>
+        </mat-form-field>
+
+        <mat-form-field>
+          <mat-label>Valor</mat-label>
+          <input matInput type="number" formControlName="valor" step="0.01">
+          <span matPrefix>R$&nbsp;</span>
+          <mat-error *ngIf="createForm.get('valor')?.hasError('required')">Valor é obrigatório</mat-error>
+        </mat-form-field>
+      </div>
+
+      <mat-form-field class="full-width">
+        <mat-label>Descrição</mat-label>
+        <textarea matInput formControlName="descricao" rows="2"></textarea>
+      </mat-form-field>
+
+      <div style="display: flex; gap: 12px; justify-content: flex-end;">
+        <button mat-button type="button" (click)="showCreateForm = false; createForm.reset()">
+          Cancelar
+        </button>
+        <button mat-raised-button color="primary" type="submit" [disabled]="!createForm.valid || createLoading">
+          <mat-icon>save</mat-icon>
+          {{ createLoading ? 'Salvando...' : 'Salvar' }}
+        </button>
+      </div>
+    </form>
+  </mat-card-content>
+</mat-card>
+
+<!-- Editar Benefício -->
+<mat-card *ngIf="showEditForm && !loading && selectedBeneficio" style="margin-bottom: 24px;">
+  <mat-card-header>
+    <mat-card-title>
+      <mat-icon style="vertical-align: middle; margin-right: 8px;">edit</mat-icon>
+      Editar Benefício #{{ selectedBeneficio.id }}
+    </mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <form [formGroup]="editForm" (ngSubmit)="onUpdate()">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+        <mat-form-field>
+          <mat-label>Nome</mat-label>
+          <input matInput formControlName="nome">
+        </mat-form-field>
+
+        <mat-form-field>
+          <mat-label>Valor</mat-label>
+          <input matInput type="number" formControlName="valor" step="0.01">
+          <span matPrefix>R$&nbsp;</span>
+        </mat-form-field>
+      </div>
+
+      <mat-form-field class="full-width">
+        <mat-label>Descrição</mat-label>
+        <textarea matInput formControlName="descricao" rows="2"></textarea>
+      </mat-form-field>
+
+      <div style="display: flex; gap: 12px; justify-content: flex-end;">
+        <button mat-button type="button" (click)="cancelEdit()">
+          Cancelar
+        </button>
+        <button mat-raised-button color="primary" type="submit" [disabled]="!editForm.valid || editLoading">
+          <mat-icon>save</mat-icon>
+          {{ editLoading ? 'Atualizando...' : 'Atualizar' }}
+        </button>
+      </div>
+    </form>
+  </mat-card-content>
+</mat-card>
+
+<!-- Transferência Section -->
+<mat-card *ngIf="!loading" style="margin-bottom: 24px;">
+  <mat-card-header>
+    <mat-card-title>
+      <mat-icon style="vertical-align: middle; margin-right: 8px;">swap_horiz</mat-icon>
+      Transferência entre Benefícios
+    </mat-card-title>
+  </mat-card-header>
+  
+  <mat-card-content>
+    <div *ngIf="successMessage" class="alert alert-success">
+      <mat-icon>check_circle</mat-icon>
+      {{ successMessage }}
+    </div>
+
+    <div *ngIf="transferError" class="alert alert-error">
+      <mat-icon>error</mat-icon>
+      {{ transferError }}
+    </div>
+
+    <form [formGroup]="transferenciaForm" (ngSubmit)="onTransfer()" class="transfer-form">
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px;">
+        <mat-form-field>
+          <mat-label>Origem</mat-label>
+          <mat-select formControlName="fromId">
+            <mat-option *ngFor="let beneficio of beneficios" [value]="beneficio.id">
+              {{ beneficio.nome }} ({{ beneficio.valor | currency:'BRL' }})
+            </mat-option>
+          </mat-select>
+          <mat-icon matPrefix>remove_circle</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field>
+          <mat-label>Destino</mat-label>
+          <mat-select formControlName="toId">
+            <mat-option *ngFor="let beneficio of beneficios" [value]="beneficio.id">
+              {{ beneficio.nome }} ({{ beneficio.valor | currency:'BRL' }})
+            </mat-option>
+          </mat-select>
+          <mat-icon matPrefix>add_circle</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field>
+          <mat-label>Valor</mat-label>
+          <input matInput type="number" formControlName="amount" step="0.01" min="0.01">
+          <span matPrefix>R$&nbsp;</span>
+        </mat-form-field>
+      </div>
+
+      <div style="display: flex; gap: 12px; justify-content: flex-end;">
+        <button mat-stroked-button type="button" (click)="transferenciaForm.reset()">
+          Limpar
+        </button>
+        <button mat-raised-button color="primary" type="submit" [disabled]="!transferenciaForm.valid || transferLoading">
+          <mat-icon>swap_horiz</mat-icon>
+          {{ transferLoading ? 'Transferindo...' : 'Transferir' }}
+        </button>
+      </div>
+    </form>
+  </mat-card-content>
+</mat-card>
+
+<!-- Main Card -->
+<mat-card>
+  <mat-card-header>
+    <mat-card-title>
+      <mat-icon style="vertical-align: middle; margin-right: 8px;">account_balance_wallet</mat-icon>
+      Gerenciamento de Benefícios
+    </mat-card-title>
+  </mat-card-header>
+  
+  <mat-card-content>
+    <!-- Error Alert -->
+    <div *ngIf="errorMessage" class="alert alert-error">
+      <mat-icon>error</mat-icon>
+      {{ errorMessage }}
+    </div>
+
+    <!-- Loading -->
+    <div *ngIf="loading" class="loading-container">
+      <mat-spinner></mat-spinner>
+    </div>
+
+    <!-- Content -->
+    <div *ngIf="!loading">
+      <h3 style="margin: 0 0 16px 0; color: #495057;">Contas e Benefícios</h3>
+      <table mat-table [dataSource]="beneficios" class="full-width">
+            <ng-container matColumnDef="id">
+              <th mat-header-cell *matHeaderCellDef>ID</th>
+              <td mat-cell *matCellDef="let beneficio">#{{ beneficio.id }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="nome">
+              <th mat-header-cell *matHeaderCellDef>Nome do Benefício</th>
+              <td mat-cell *matCellDef="let beneficio">
+                <strong>{{ beneficio.nome }}</strong>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="descricao">
+              <th mat-header-cell *matHeaderCellDef>Descrição</th>
+              <td mat-cell *matCellDef="let beneficio">{{ beneficio.descricao || '-' }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="valor">
+              <th mat-header-cell *matHeaderCellDef>Saldo</th>
+              <td mat-cell *matCellDef="let beneficio">
+                <strong style="color: #28a745; font-size: 16px;">{{ beneficio.valor | currency:'BRL' }}</strong>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="ativo">
+              <th mat-header-cell *matHeaderCellDef>Status</th>
+              <td mat-cell *matCellDef="let beneficio">
+                <span [class]="beneficio.ativo ? 'status-badge status-active' : 'status-badge status-inactive'">
+                  {{ beneficio.ativo ? 'Ativo' : 'Inativo' }}
+                </span>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="actions">
+              <th mat-header-cell *matHeaderCellDef>Ações</th>
+              <td mat-cell *matCellDef="let beneficio">
+                <button mat-icon-button color="primary" (click)="beneficio.id && onView(beneficio.id)" matTooltip="Ver Detalhes">
+                  <mat-icon>visibility</mat-icon>
+                </button>
+                <button mat-icon-button color="primary" (click)="beneficio.id && onEdit(beneficio.id)" matTooltip="Editar">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button mat-icon-button color="accent" (click)="beneficio.id && onInativar(beneficio.id)" matTooltip="Inativar" *ngIf="beneficio.ativo">
+                  <mat-icon>block</mat-icon>
+                </button>
+                <button mat-icon-button color="warn" (click)="beneficio.id && onDelete(beneficio.id)" matTooltip="Deletar">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </td>
+            </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+      </table>
+    </div>
+  </mat-card-content>
+</mat-card>
